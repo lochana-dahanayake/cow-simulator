@@ -645,7 +645,9 @@ export function bindSkin(
   geo: THREE.BufferGeometry,
   material: THREE.Material,
   parent: THREE.Object3D,
-  rest: RestPose
+  rest: RestPose,
+  /** For someone who stays put: skip him when he is off screen. */
+  cull = false
 ): THREE.SkinnedMesh {
   rest.skeleton ??= new THREE.Skeleton(rest.bones as THREE.Bone[], rest.inverses.map((m) => m.clone()));
   const mesh = new THREE.SkinnedMesh(geo, material);
@@ -653,7 +655,12 @@ export function bindSkin(
   mesh.receiveShadow = true;
   // The skin moves a long way from its bind-pose bounds (a cow on its hind
   // legs, a leg mid-stride), so culling against them would pop it out.
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = cull;
+  if (cull && geo.boundingSphere) {
+    // Generous, so an arm flung out is still inside it.
+    mesh.boundingSphere = geo.boundingSphere.clone();
+    mesh.boundingSphere.radius *= 1.6;
+  }
   parent.add(mesh);
   mesh.bind(rest.skeleton, rest.bind);
   return mesh;

@@ -11,7 +11,7 @@ import { buildScarecrow } from "./scarecrowBody";
 import { buildBull } from "./bullBody";
 
 export type SkinJob =
-  | { kind: "cow" }
+  | { kind: "cow"; coarse: boolean }
   | { kind: "sheep" }
   | { kind: "scarecrow" }
   | { kind: "bull" }
@@ -28,7 +28,7 @@ export interface PackedGeo {
 export function runJob(job: SkinJob): THREE.BufferGeometry[] {
   switch (job.kind) {
     case "cow":
-      return [cowSkinGeo(), cowJawGeo()];
+      return [cowSkinGeo(job.coarse), cowJawGeo()];
     case "scarecrow":
       return [buildScarecrow()];
     case "bull": {

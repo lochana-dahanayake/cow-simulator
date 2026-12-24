@@ -47,6 +47,7 @@ import {
 } from "@/lib/cowBody";
 import { bindSkin, snapshotRest } from "@/lib/sdf";
 import { skinGeometry } from "@/lib/skinClient";
+import { useIsTouch } from "@/lib/useIsTouch";
 import { CowHand, SlapHand } from "./Hands";
 import {
   BONK_SPEED,
@@ -618,6 +619,7 @@ const GRAZE_REACH = 1.05;
 
 export default function Cow() {
   const mats = useCowMaterials();
+  const touch = useIsTouch();
 
   // pivot = where the cow is in the world and which way it's facing.
   // root = the same cow, but only ever moved by pose deltas.
@@ -767,7 +769,7 @@ export default function Cow() {
     // does, the cow is hidden: its eyes, horns and hooves on their own would
     // be a much stranger sight than an empty pen.
     pivot.visible = false;
-    void skinGeometry({ kind: "cow" }).then(([skin, jaw]) => {
+    void skinGeometry({ kind: "cow", coarse: touch }).then(([skin, jaw]) => {
       bindSkin(skin, mats.coat, pivot, rest);
       bindSkin(jaw, mats.coat, pivot, rest);
       pivot.visible = true;
@@ -1438,9 +1440,9 @@ export default function Cow() {
             {HAIR_CLUMPS.map(({ tag, locks, shadow }) =>
               locks.map((l, i) => (
                 <group key={tag + i} position={l.pos} rotation={l.rot} scale={l.scale}>
-                  <mesh geometry={lockRootGeo()} material={mats.hair} castShadow={shadow} />
+                  <mesh geometry={lockRootGeo()} material={mats.hair} castShadow={shadow && !touch} />
                   <group name={`hairTip${tag}${i}`} position={HAIR_HINGE}>
-                    <mesh geometry={lockTipGeo()} material={mats.hair} castShadow={shadow} />
+                    <mesh geometry={lockTipGeo()} material={mats.hair} castShadow={shadow && !touch} />
                   </group>
                 </group>
               ))

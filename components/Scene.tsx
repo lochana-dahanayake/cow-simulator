@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { advance, Canvas, useFrame, useThree } from "@react-three/fiber";
 import Cow from "./Cow";
@@ -15,6 +15,7 @@ import { useCowStore } from "@/lib/store";
 import { cowState } from "@/lib/cowState";
 import { cam, frame, framedOffset, easeBehind, resetBehind, stepShake } from "@/lib/camera";
 import { attachLook, isTouch } from "@/lib/input";
+import { useIsTouch } from "@/lib/useIsTouch";
 import { cameraBlocked, WAYPOINTS } from "@/lib/world";
 
 /**
@@ -29,14 +30,23 @@ const SUN = new THREE.Vector3(-24, 21, 14);
  */
 const HAZE = "#cfe6f7";
 
+/**
+ * Resolution, as fractions of what the device starts at. Pixels are the one
+ * cost that can be cut without anything visibly going missing.
+ */
+const DPR_STEPS = [1, 0.72, 0.5];
+
 export default function Scene() {
+  const touch = useIsTouch();
+  const [step, setStep] = useState(0);
+  const top = Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio, touch ? 1.75 : 2);
   return (
     <Canvas
       // "percentage" is PCFShadowMap. The default R3F picks (PCFSoft) is
       // deprecated in this version of three and falls back to this anyway, with
       // a console warning every reload.
       shadows="percentage"
-      dpr={[1, 2]}
+      dpr={Math.max(1, top * DPR_STEPS[step])}
       camera={{ position: [1.6, 3.2, 7.4], fov: 45, near: 0.12, far: 400 }}
       gl={{ antialias: true }}
       onCreated={({ gl, scene }) => {
@@ -55,6 +65,50 @@ export default function Scene() {
       resize={{ offsetSize: true }}
       style={{ width: "100%", height: "100%", touchAction: "none" }}
     >
+      <World />
+      <AdaptiveQuality step={step} onStep={setStep} />
+    </Canvas>
+  );
+}
+
+/**
+ * Watches the frame rate once the game is under way and lowers the resolution
+ * if the device cannot keep up. If a step down buys nothing then pixels are not
+ * the bottleneck (or the phone is capped at 30 to save battery), so the
+ * sharpness is given back and it stops trying.
+ */
+function AdaptiveQuality({ step, onStep }: { step: number; onStep: (n: number) => void }) {
+  const s = useRef({ wait: 4, time: 0, frames: 0, before: 0, done: false });
+  useFrame((_, delta) => {
+    const q = s.current;
+    // a frame that long is a hidden tab or a hitch, not the frame rate
+    if (q.done || delta > 0.25 || !useCowStore.getState().started) return;
+    if (q.wait > 0) {
+      q.wait -= delta;
+      return;
+    }
+    q.time += delta;
+    if (++q.frames < 120) return;
+    const avg = q.time / q.frames;
+    q.time = q.frames = 0;
+    if (q.before > 0 && avg > q.before * 0.92) {
+      q.done = true;
+      onStep(step - 1);
+    } else if (avg > 1 / 45 && step < DPR_STEPS.length - 1) {
+      q.before = avg;
+      q.wait = 1;
+      onStep(step + 1);
+    } else {
+      q.before = 0;
+    }
+  });
+  return null;
+}
+
+/** Everything in the scene. Memoised so a change of resolution does not re-render it. */
+const World = memo(function World() {
+  return (
+    <>
       <SkyDome />
       <Clouds />
 
@@ -75,9 +129,9 @@ export default function Scene() {
       <FrameRig />
       <CameraRig />
       <DevBridge />
-    </Canvas>
+    </>
   );
-}
+});
 
 /**
  * The sky: a deep blue overhead paling to haze at the horizon, with the sun in
@@ -366,6 +420,8 @@ function DevBridge() {
  */
 function SunLight() {
   const ref = useRef<THREE.DirectionalLight>(null);
+  // a quarter of the shadow pixels, on a screen too small to tell
+  const mapSize = useIsTouch() ? 1024 : 2048;
   const target = useMemo(() => new THREE.Object3D(), []);
 
   useFrame(() => {
@@ -385,7 +441,7 @@ function SunLight() {
         intensity={2.5}
         target={target}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[mapSize, mapSize]}
         shadow-bias={-0.0006}
         shadow-normalBias={0.022}
         shadow-camera-near={1}

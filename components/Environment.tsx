@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { bladeGeometry, foliageGeometry, loft, lumpGeometry, rng } from "@/lib/geometry";
+import { bladeGeometry, foliageGeometry, loft, lumpGeometry, mergeParts, rng, type Part } from "@/lib/geometry";
 import {
   barkMap,
   dirtMap,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/textures";
 import InstancedGroup, { type Placement } from "./Instanced";
 import { applySway, wind } from "@/lib/sway";
+import { useIsTouch } from "@/lib/useIsTouch";
 import {
   APPLE_TREE,
   BULL_PEN,
@@ -208,10 +209,21 @@ function isBare(x: number, z: number): boolean {
   return false;
 }
 
+/** Side of one square of grass, in metres. */
+const GRASS_TILE = 12;
+/** Full density up to the first distance, thinned to the minimum by the second. */
+const GRASS_NEAR = 14;
+const GRASS_FAR = 42;
+
 /**
- * The field, one blade at a time. Fifteen thousand of them is a single draw call
- * as an InstancedMesh, and the whole reason the ground stops looking like a
- * painted plane: from the cow's eye height you can see individual blades move.
+ * The field, one blade at a time: the whole reason the ground stops looking
+ * like a painted plane, because from the cow's eye height you can see
+ * individual blades move.
+ *
+ * It is cut into square tiles, one InstancedMesh each, so tiles behind the
+ * camera are skipped. Tiles further off also draw fewer of their blades: at
+ * thirty metres a blade is thinner than a pixel. As one mesh the entire field
+ * was drawn every frame wherever you looked.
  */
 function GrassField({ count = 46000 }: { count?: number }) {
   // Rooted in the colour of the ground it stands on and lightening to the
@@ -232,7 +244,7 @@ function GrassField({ count = 46000 }: { count?: number }) {
     []
   );
 
-  const matrices = useMemo(() => {
+  const tiles = useMemo(() => {
     const r = rng(4242);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -269,22 +281,53 @@ function GrassField({ count = 46000 }: { count?: number }) {
       scale.set(0.8 + r() * 0.7, h, 1);
       out.push(m.clone().compose(pos, q, scale));
     }
-    return out;
+    const byTile = new Map<string, { x: number; z: number; matrices: THREE.Matrix4[] }>();
+    for (const blade of out) {
+      const i = Math.floor(blade.elements[12] / GRASS_TILE);
+      const j = Math.floor(blade.elements[14] / GRASS_TILE);
+      const key = `${i},${j}`;
+      let tile = byTile.get(key);
+      if (!tile) byTile.set(key, (tile = { x: (i + 0.5) * GRASS_TILE, z: (j + 0.5) * GRASS_TILE, matrices: [] }));
+      tile.matrices.push(blade);
+    }
+    return [...byTile.values()];
   }, [count]);
 
+  const touch = useIsTouch();
+  const meshes = useRef<(THREE.InstancedMesh | null)[]>([]);
+  useFrame(({ camera }) => {
+    const near = touch ? 0.75 : 1;
+    const far = touch ? 0.22 : 0.4;
+    tiles.forEach((tile, i) => {
+      const mesh = meshes.current[i];
+      if (!mesh) return;
+      const d = Math.hypot(camera.position.x - tile.x, camera.position.z - tile.z);
+      const k = THREE.MathUtils.clamp((d - GRASS_NEAR) / (GRASS_FAR - GRASS_NEAR), 0, 1);
+      // Blades are stored in the order they were scattered, so the first n are
+      // an even thinning of the tile and not one corner of it.
+      mesh.count = Math.ceil(tile.matrices.length * (near + (far - near) * k));
+    });
+  });
+
   return (
-    <instancedMesh
-      // Instances live in the matrix buffer, so they have to be uploaded once the
-      // mesh exists. The bounding sphere only covers a single blade, so culling
-      // has to be off or the whole field vanishes when you look away from origin.
-      ref={(mesh) => {
-        if (!mesh) return;
-        matrices.forEach((mat4, i) => mesh.setMatrixAt(i, mat4));
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.frustumCulled = false;
-      }}
-      args={[geo, mat, matrices.length]}
-    />
+    <group>
+      {tiles.map((tile, i) => (
+        <instancedMesh
+          key={`${tile.x},${tile.z}`}
+          // Instances live in the matrix buffer, so they have to be uploaded once
+          // the mesh exists, and the bounds measured from all of them.
+          ref={(mesh) => {
+            meshes.current[i] = mesh;
+            if (!mesh) return;
+            mesh.count = tile.matrices.length;
+            tile.matrices.forEach((mat4, n) => mesh.setMatrixAt(n, mat4));
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.computeBoundingSphere();
+          }}
+          args={[geo, mat, tile.matrices.length]}
+        />
+      ))}
+    </group>
   );
 }
 
@@ -467,58 +510,52 @@ export function buildTree(seed: number): TreeParts {
   return { trunk, branches, canopy };
 }
 
+/**
+ * A tree baked down to two meshes, wood and leaves. Drawn as its seventeen
+ * separate parts, the trees alone were a third of every frame's draw calls,
+ * and all of them again for the shadows.
+ */
+function bakeTree(t: TreeParts): { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
+  const turn = (x: number, z: number) =>
+    new THREE.Matrix4().makeRotationX(x).multiply(new THREE.Matrix4().makeRotationZ(z));
+  const wood: Part[] = [
+    { geo: t.trunk, matrix: turn(-Math.PI / 2, 0) },
+    ...t.branches.map((b) => ({
+      geo: b.geo,
+      matrix: turn(b.rot[0] + Math.PI / 2, b.rot[1]).setPosition(...b.pos),
+    })),
+  ];
+  const leaves: Part[] = t.canopy.map((c) => ({
+    geo: c.geo,
+    matrix: new THREE.Matrix4().makeScale(c.scale, c.scale, c.scale).setPosition(...c.pos),
+    color: c.dark ? "#33682c" : "#55913c",
+  }));
+  return { wood: mergeParts(wood), leaves: mergeParts(leaves) };
+}
+
 function Trees() {
-  const kinds = useMemo(() => [11, 29, 53, 71].map(buildTree), []);
-  const mats = useMemo(() => {
-    const bark = new THREE.MeshStandardMaterial({ map: barkMap(), roughness: 0.95 });
-    return {
-      bark,
+  const kinds = useMemo(() => [11, 29, 53, 71].map((seed) => bakeTree(buildTree(seed))), []);
+  const mats = useMemo(
+    () => ({
+      bark: new THREE.MeshStandardMaterial({ map: barkMap(), roughness: 0.95 }),
       // Smooth-shaded: `foliageGeometry` welds its seams so the normals blend,
-      // and a faceted crown reads as crumpled paper rather than leaves.
-      leafDark: applySway(
-        new THREE.MeshStandardMaterial({ color: "#33682c", roughness: 0.95 }),
-        3,
-        0.045
-      ),
-      leafLit: applySway(
-        new THREE.MeshStandardMaterial({ color: "#55913c", roughness: 0.95 }),
-        3,
-        0.045
-      ),
-    };
-  }, []);
+      // and a faceted crown reads as crumpled paper rather than leaves. The
+      // sway is measured from the foot of the tree, so it only needs a little.
+      leaves: applySway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 4.5, 0.02),
+    }),
+    []
+  );
 
   // The placement list lives in lib/world.ts, because the collision reads it
   // too: a tree the cow can walk through is worse than no tree.
   return (
     <group>
-      {TREES.map((s, i) => {
-        const t = kinds[s.kind];
-        return (
-          <group key={i} position={[s.x, 0, s.z]} rotation={[0, s.spin, 0]} scale={s.scale}>
-            <group rotation={[-Math.PI / 2, 0, 0]}>
-              <mesh geometry={t.trunk} material={mats.bark} castShadow receiveShadow />
-            </group>
-            {t.branches.map((b, j) => (
-              <group key={j} position={b.pos} rotation={[b.rot[0] + Math.PI / 2, 0, 0]}>
-                <group rotation={[0, 0, b.rot[1]]}>
-                  <mesh geometry={b.geo} material={mats.bark} castShadow />
-                </group>
-              </group>
-            ))}
-            {t.canopy.map((c, j) => (
-              <mesh
-                key={j}
-                geometry={c.geo}
-                material={c.dark ? mats.leafDark : mats.leafLit}
-                position={c.pos}
-                scale={c.scale}
-                castShadow
-              />
-            ))}
-          </group>
-        );
-      })}
+      {TREES.map((s, i) => (
+        <group key={i} position={[s.x, 0, s.z]} rotation={[0, s.spin, 0]} scale={s.scale}>
+          <mesh geometry={kinds[s.kind].wood} material={mats.bark} castShadow receiveShadow />
+          <mesh geometry={kinds[s.kind].leaves} material={mats.leaves} castShadow />
+        </group>
+      ))}
     </group>
   );
 }
@@ -690,7 +727,7 @@ function HayBale({ position, spin = 0 }: { position: [number, number, number]; s
       return {
         pos: [Math.cos(a) * 0.615, y, Math.sin(a) * 0.615] as [number, number, number],
         rot: [(r() - 0.5) * 1.2, -a, Math.PI / 2 + (r() - 0.5) * 1.1] as [number, number, number],
-        len: 0.1 + r() * 0.16,
+        scale: [1, 0.1 + r() * 0.16, 1] as [number, number, number],
       };
     });
   }, [position]);
@@ -711,9 +748,7 @@ function HayBale({ position, spin = 0 }: { position: [number, number, number]; s
           <torusGeometry args={[0.624, 0.01, 6, 28]} />
         </mesh>
       ))}
-      {wisps.map((w, i) => (
-        <mesh key={i} geometry={wispGeo} material={wispMat} position={w.pos} rotation={w.rot} scale={[1, w.len, 1]} />
-      ))}
+      <InstancedGroup geometry={wispGeo} material={wispMat} items={wisps} />
     </group>
   );
 }

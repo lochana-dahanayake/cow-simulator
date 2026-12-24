@@ -224,7 +224,7 @@ export function buildOfficer(frames: Frames): { body: THREE.BufferGeometry; head
     body: buildSkin(body, {
       min: [-0.62, -0.02, -0.36],
       max: [0.62, 1.66, 0.58],
-      step: 0.0115,
+      step: 0.015,
       falloff: 0.02,
       colors: true,
       region: shaderPainted,
@@ -232,7 +232,7 @@ export function buildOfficer(frames: Frames): { body: THREE.BufferGeometry; head
     head: buildSkin(head, {
       min: [-0.17, HIP_Y + 0.5, -0.2],
       max: [0.17, top + 0.21, 0.24],
-      step: 0.0058,
+      step: 0.0075,
       falloff: 0.02,
       colors: true,
       paint: paintHead,

@@ -239,8 +239,8 @@ export default function Officer() {
     const root = found.root!;
     root.visible = false;
     void skinGeometry({ kind: "officer", frames }).then(([body, head]) => {
-      bindSkin(body, mats.skin, outer, rest);
-      bindSkin(head, mats.skin, outer, rest);
+      bindSkin(body, mats.skin, outer, rest, true);
+      bindSkin(head, mats.skin, outer, rest, true);
       root.visible = true;
     });
   }

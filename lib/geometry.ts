@@ -8,7 +8,7 @@
 // numbers, which is why the whole world can be organic without a single asset.
 
 import * as THREE from "three";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { rng } from "./rand";
 
 // Re-exported so everything that already builds meshes can keep getting its
@@ -261,4 +261,33 @@ export function lumpGeometry(
 /** A leafy blob for tree canopies — like `lumpGeometry` but rounder and denser. */
 export function foliageGeometry(seed: number, radius: number): THREE.BufferGeometry {
   return lumpGeometry(seed, radius, 0.24, 2, true);
+}
+
+export interface Part {
+  geo: THREE.BufferGeometry;
+  matrix: THREE.Matrix4;
+  /** Painted into vertex colours, so parts of different colours can share a material. */
+  color?: string;
+}
+
+/**
+ * Bake a set of placed parts into one geometry, and so one draw call. Give
+ * every part a colour or none of them.
+ */
+export function mergeParts(parts: Part[]): THREE.BufferGeometry {
+  const baked = parts.map(({ geo, matrix, color }) => {
+    const g = geo.clone().applyMatrix4(matrix);
+    if (color) {
+      const c = new THREE.Color(color);
+      const n = g.attributes.position.count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.toArray(col, i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
+    return g;
+  });
+  const out = mergeGeometries(baked);
+  if (!out) throw new Error("mergeParts: the parts do not share the same attributes");
+  baked.forEach((g) => g.dispose());
+  return out;
 }

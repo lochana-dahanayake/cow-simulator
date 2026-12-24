@@ -251,9 +251,9 @@ const BODY_MIN: V3 = [-0.42, -0.04, -0.86];
 const BODY_MAX: V3 = [0.42, 1.34, 1.32];
 
 /** The skin itself. Expensive (a few hundred ms), so it is built once. */
-export const cowSkinGeo = once(() =>
-  buildSkin(cowPrims(), { min: BODY_MIN, max: BODY_MAX, step: 0.0105, falloff: 0.022 })
-);
+/** `coarse` is for phones: about half the triangles, on a cow half the size. */
+export const cowSkinGeo = (coarse = false) =>
+  buildSkin(cowPrims(), { min: BODY_MIN, max: BODY_MAX, step: coarse ? 0.0145 : 0.0105, falloff: 0.022 });
 
 export const cowJawGeo = once(() =>
   buildSkin(jawPrims(), { min: h(-0.13, -0.22, -0.14), max: h(0.13, -0.02, 0.34), step: 0.0075 })
