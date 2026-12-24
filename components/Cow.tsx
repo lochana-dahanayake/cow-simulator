@@ -1589,10 +1589,28 @@ function kissLunge(elapsed: number, dt: number): Pose {
   };
 }
 
-/** True while the cow is pressed against something, so each contact thumps once. */
-let onFence = false;
-let onProp = false;
-let onNose = false;
+/**
+ * When running into something counts as a knock (the rock forward, the head
+ * thrown back, and at a gallop the stars).
+ *
+ * It used to fire on every new contact, which in practice meant all the time:
+ * scraping along the fence at an angle, or nudging forward a step while
+ * already standing against it, each thumped the cow again. Now it takes a run
+ * at it: the cow has to have covered RUN_UP metres without touching anything,
+ * and be heading more or less straight into the thing (HEAD_ON is the cosine
+ * of the widest angle off square that still counts). A glancing scrape just
+ * slides.
+ */
+const RUN_UP = 3;
+const HEAD_ON = Math.cos((30 * Math.PI) / 180);
+/** Seconds after a knock before another can happen, whatever else is true. */
+const KNOCK_COOLDOWN = 1.5;
+
+/** True while the cow is pressed against something, so each contact is judged once. */
+let touching = false;
+/** Metres travelled since the cow last touched anything or stood still. */
+let runUp = 0;
+let knockCool = 0;
 
 /**
  * Whatever the cow is standing next to, as the one contextual action.
@@ -1717,6 +1735,8 @@ function drive(dt: number, now: number, grassEatenAt: (number | null)[]): Pose {
   const len = Math.hypot(dx, dz);
   const gait = Math.min(1, cowState.speed / WALK_SPEED);
   const flatOut = sprinting();
+  const fromX = cowState.x;
+  const fromZ = cowState.z;
 
   if (len > 0.001) {
     dx /= len;
@@ -1739,29 +1759,24 @@ function drive(dt: number, now: number, grassEatenAt: (number | null)[]): Pose {
 
   // The fence: a ring with one gap in it. Which side of the ring the cow is on
   // is tracked rather than derived, so the gap works from both directions —
-  // see `resolveFence`. Walking into it is a collision, so the cow stops dead
-  // and rocks forward on impact.
+  // see `resolveFence`.
   // How fast the cow was going BEFORE anything stopped it — that is the speed
   // it hits things at.
   const impact = cowState.speed;
+  // Where it would have ended up with nothing in the way, and which way it was
+  // going to get there. What the colliders push it back by, against this,
+  // says whether it went in square or only grazed past.
+  const freeX = cowState.x;
+  const freeZ = cowState.z;
+  const moveX = freeX - fromX;
+  const moveZ = freeZ - fromZ;
+
   const fence = resolveFence(cowState.x, cowState.z, cowState.outside, cowState.gateOpen);
   cowState.x = fence.x;
   cowState.z = fence.z;
   if (fence.outside && !cowState.outside) useCowStore.getState().complete("escape");
   cowState.outside = fence.outside;
-  if (fence.hit) {
-    if (!onFence) {
-      onFence = true;
-      kickSpring(cowPhysics.shoveZ, 0.55 * gait);
-      kickSpring(cowPhysics.headPitch, 2.2 * gait);
-      kickSpring(cowPhysics.earL, 3 * gait);
-      kickSpring(cowPhysics.earR, 3 * gait);
-      if (impact >= BONK_SPEED) bonked();
-    }
-    cowState.speed *= 0.4;
-  } else {
-    onFence = false;
-  }
+  if (fence.hit) cowState.speed *= 0.4;
 
   // The trough, the bales, every tree, the scarecrow, the camera post and the
   // police station are all solid. Same idea as the fence, but pushing straight
@@ -1769,17 +1784,7 @@ function drive(dt: number, now: number, grassEatenAt: (number | null)[]): Pose {
   const solid = resolveSolids(cowState.x, cowState.z);
   cowState.x = solid.x;
   cowState.z = solid.z;
-  if (solid.hit) {
-    if (!onProp) {
-      onProp = true;
-      kickSpring(cowPhysics.shoveZ, 0.4 * gait);
-      kickSpring(cowPhysics.headPitch, 1.6 * gait);
-      if (impact >= BONK_SPEED && solid.hard) bonked();
-    }
-    cowState.speed *= 0.45;
-  } else {
-    onProp = false;
-  }
+  if (solid.hit) cowState.speed *= 0.45;
 
   // ...and the same again for the head, which is a metre in front of all
   // that and used to go straight into whatever the body had stopped short of.
@@ -1789,15 +1794,36 @@ function drive(dt: number, now: number, grassEatenAt: (number | null)[]): Pose {
     const safe = resolveFence(nose.x, nose.z, cowState.outside, cowState.gateOpen);
     cowState.x = safe.x;
     cowState.z = safe.z;
-    if (!onNose) {
-      onNose = true;
-      kickSpring(cowPhysics.headPitch, 1.4 * gait);
-      if (impact >= BONK_SPEED && !useCowStore.getState().activeGag) bonked();
-    }
     if (len > 0.001) cowState.speed *= 0.6;
-  } else {
-    onNose = false;
   }
+
+  knockCool = Math.max(0, knockCool - dt);
+  const hitNow = fence.hit || solid.hit || nose.hit;
+  if (hitNow) {
+    if (!touching && runUp >= RUN_UP && knockCool <= 0) {
+      // Square-on is the push back pointing straight against the way it was going.
+      const pushX = cowState.x - freeX;
+      const pushZ = cowState.z - freeZ;
+      const m = Math.hypot(moveX, moveZ) * Math.hypot(pushX, pushZ);
+      const headOn = m > 1e-9 ? -(moveX * pushX + moveZ * pushZ) / m : 0;
+      if (headOn >= HEAD_ON) {
+        knockCool = KNOCK_COOLDOWN;
+        kickSpring(cowPhysics.shoveZ, 0.55 * gait);
+        kickSpring(cowPhysics.headPitch, 2.2 * gait);
+        kickSpring(cowPhysics.earL, 3 * gait);
+        kickSpring(cowPhysics.earR, 3 * gait);
+        // The pond stops the cow but is no thing to knock yourself out on.
+        const hard = fence.hit || solid.hard || nose.hit;
+        if (impact >= BONK_SPEED && hard && !useCowStore.getState().activeGag) bonked();
+      }
+    }
+    runUp = 0;
+  } else if (cowState.speed < 0.4) {
+    runUp = 0;
+  } else {
+    runUp += Math.hypot(moveX, moveZ);
+  }
+  touching = hitNow;
 
   const prompt = nearestPrompt(grassEatenAt);
   const store = useCowStore.getState();

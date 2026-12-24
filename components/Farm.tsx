@@ -29,6 +29,7 @@ import { buildTree } from "./Environment";
 import {
   APPLE_TREE,
   BULL_PEN,
+  LANE,
   NOSE_REACH,
   POND,
   PORTALOO,
@@ -176,7 +177,8 @@ function StoneWall() {
   );
 
   const geo = useMemo(() => {
-    const N = 220;
+    // segments and stones scale with the ring, so a bigger field keeps the same texture
+    const N = Math.round(7 * WALL_RADIUS);
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
@@ -188,7 +190,7 @@ function StoneWall() {
       const s = Math.sin(a);
       const ro = WALL_RADIUS + 0.32;
       const ri = WALL_RADIUS - 0.32;
-      const u = (i / N) * 84;
+      const u = (i / N) * WALL_RADIUS * 2.68;
       pos.push(c * ro, -0.05, s * ro, c * (ro - 0.07), h, s * (ro - 0.07), c * (ri + 0.07), h, s * (ri + 0.07), c * ri, -0.05, s * ri);
       uv.push(u, 0, u, 0.92, u, 1.16, u, 0.24);
     }
@@ -213,7 +215,7 @@ function StoneWall() {
   const caps = useMemo(() => {
     const r = rng(62);
     const out: Placement[] = [];
-    const n = 430;
+    const n = Math.round(13.7 * WALL_RADIUS);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + r() * 0.004;
       const h = 0.94 + Math.sin(a * 9) * 0.05 + Math.sin(a * 23 + 1) * 0.035;
@@ -252,8 +254,9 @@ function Bushes() {
     const a: Placement[] = [];
     const b: Placement[] = [];
     const berries: Placement[] = [];
-    for (let i = 0; i < 34; i++) {
-      const ang = (i / 34) * Math.PI * 2 + r() * 0.12;
+    const nb = Math.round(WALL_RADIUS * 1.08);
+    for (let i = 0; i < nb; i++) {
+      const ang = (i / nb) * Math.PI * 2 + r() * 0.12;
       const d = WALL_RADIUS - 0.75 - r() * 0.25;
       const x = Math.cos(ang) * d;
       const z = Math.sin(ang) * d;
@@ -286,7 +289,7 @@ function Bushes() {
 // beyond the wall
 // ---------------------------------------------------------------------------
 
-const BARN = { x: -36, z: -22, w: 9, wall: 4.4, d: 12 };
+const BARN = { x: -50, z: -30, w: 9, wall: 4.4, d: 12 };
 
 /** A big red barn with a silo: the one building every drawing of a farm has. */
 function Barn() {
@@ -409,7 +412,7 @@ function Barn() {
   );
 }
 
-const MILL = { x: 38, z: 24 };
+const MILL = { x: 52, z: 33 };
 
 /** A windmill on the skyline. It turns in the same wind the grass bends in. */
 function Windmill() {
@@ -1193,7 +1196,7 @@ function PondLife() {
     for (let i = 0; i < 46; i++) {
       const a = (i / 46) * Math.PI * 2 + r() * 0.1;
       // leave the bank open where the lane comes down to the water
-      const toLane = Math.atan2(-8.3 - POND.z, 13.2 - POND.x);
+      const toLane = Math.atan2(LANE.z1 - POND.z, LANE.x - POND.x);
       if (Math.abs(Math.atan2(Math.sin(a - toLane), Math.cos(a - toLane))) < 0.5) continue;
       const d = POND.r + 0.05 + r() * 0.3;
       const s = 0.5 + r() * 0.9;

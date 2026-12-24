@@ -23,15 +23,19 @@ export const WAYPOINTS = {
   gateOutside: { x: PIT_RADIUS + 1.6, z: 0 },
   // Far enough back that the cow does not stand *inside* the officer once it
   // rears up: the rear-up shifts the whole body forward by STAND_SHIFT.
-  stationFront: { x: 14.2, z: 0 },
+  stationFront: { x: 24.2, z: 0 },
   penCentre: { x: 1.8, z: 0.8 },
 };
 
-export const STATION = { x: 19, z: 0 };
+// Everything outside the pen was spread out after playtesting: the gate, the
+// signpost, the speed camera, the station and the loo all used to sit within a
+// dozen metres of each other and it read as a jumble. The field is now half as
+// wide again, and each thing has room around it.
+export const STATION = { x: 29, z: 0 };
 // Out on the step, not standing in his own doorway (the front wall is at
 // STATION.x - 2.7), and far enough from `stationFront` that a reared-up cow
 // still has room to wave its hooves about.
-export const OFFICER = { x: 15.9, z: 0.85 };
+export const OFFICER = { x: STATION.x - 3.1, z: 0.85 };
 
 export interface GrassSpot {
   id: number;
@@ -109,7 +113,7 @@ export const STRIDE_RATE = 4.14;
 // ---------------------------------------------------------------------------
 
 /** How far the cow may wander from the middle of the world. */
-export const WORLD_RADIUS = 30;
+export const WORLD_RADIUS = 44;
 
 /** Roughly the cow's own girth. Every clearance below is measured off it. */
 export const COW_GIRTH = 0.5;
@@ -144,13 +148,13 @@ export interface Solid {
   soft?: boolean;
 }
 
-export const SCARECROW = { x: -4.6, z: 13.8 };
-export const POND = { x: 14.5, z: -12.2, r: 3.3 };
+export const SCARECROW = { x: -6.5, z: 19.5 };
+export const POND = { x: 18.3, z: -18, r: 3.3 };
 /**
  * A dirt lane off the road, down to the pond. It runs north-south (along z),
  * from the road's edge to the trodden mud at the water.
  */
-export const LANE = { x: 13.2, z0: -1.4, z1: -8.3, w: 2.8 };
+export const LANE = { x: 17, z0: -1.4, z1: -14.1, w: 2.8 };
 
 /**
  * The speed camera, on the verge of the pond lane.
@@ -160,7 +164,7 @@ export const LANE = { x: 13.2, z0: -1.4, z1: -8.3, w: 2.8 };
  * leaving the pen rather than as its own thing. Down the pond lane it is
  * somewhere you choose to go, on the way to something you want (a drink).
  */
-export const SPEED_TRAP = { x: LANE.x + LANE.w / 2 + 0.45, z: -5.2 };
+export const SPEED_TRAP = { x: LANE.x + LANE.w / 2 + 0.45, z: -8.4 };
 /** Which way the box points: back up the lane, at a cow coming down from the road. */
 export const SPEED_TRAP_FACE = Math.atan2(LANE.x - SPEED_TRAP.x, LANE.z0 - SPEED_TRAP.z);
 /**
@@ -199,21 +203,21 @@ export const SPEED_SIGN = { x: LANE.x - LANE.w / 2 - 0.35, z: -2.3 };
  * The portaloo, round the side of the station. Somebody is always in it.
  * `face` is the way the door looks: back towards the road.
  */
-export const PORTALOO = { x: 23.4, z: 6.4, face: -Math.PI / 2 - 0.5 };
+export const PORTALOO = { x: STATION.x + 4.6, z: 9.5, face: -Math.PI / 2 - 0.5 };
 /** The apple tree. Shake it and find out. */
-export const APPLE_TREE = { x: -2.5, z: -13.5 };
+export const APPLE_TREE = { x: -3.5, z: -21 };
 /** The fingerpost where the pond lane leaves the road. */
-export const SIGNPOST = { x: 10.6, z: 2.5 };
+export const SIGNPOST = { x: LANE.x - 2.6, z: 2.5 };
 /**
  * The bull's paddock: a rail fence round one very large animal who has no
  * interest in anything. A box, like the station, because it is one.
  */
-export const BULL_PEN = { x: -17.5, z: 16.2, hw: 3.6, hd: 2.8 };
+export const BULL_PEN = { x: -25, z: 23, hw: 3.6, hd: 2.8 };
 /** The dry-stone wall round the whole field. The cow's centre stops at WORLD_RADIUS. */
-export const WALL_RADIUS = 31.4;
+export const WALL_RADIUS = WORLD_RADIUS + 1.4;
 
 /** Where the flock starts. They wander from here and run from the cow. */
-export const SHEEP_HOME = { x: -15, z: -9 };
+export const SHEEP_HOME = { x: -22, z: -12 };
 
 /**
  * The trees, as a fixed list rather than a random scatter. It lives here rather
@@ -244,16 +248,20 @@ const CLEARINGS: Solid[] = [
 
 export const TREES: TreeSpot[] = (() => {
   const r = rng(1234);
+  // Laid out for a field of radius 30 and stretched with it, plus a few more
+  // to fill the extra ground.
   const ring: [number, number][] = [
     [-13, -7], [-16, 5], [-9, 14], [5, -15], [14, -12],
     [11, 13], [21, 10], [25, -9], [-3, 18], [28, 4],
     [-21, -14], [18, 18], [-24, 8], [7, 22], [-14, -19],
     [30, -16], [24, 20], [-29, -3],
+    [-8, -26], [3, 28], [-26, 14], [27, -22], [-6, 10], [12, -24],
   ];
+  const k = WORLD_RADIUS / 30;
   return ring
     .map(([x, z]) => ({
-      x: x + (r() - 0.5) * 2,
-      z: z + (r() - 0.5) * 2,
+      x: x * k + (r() - 0.5) * 2,
+      z: z * k + (r() - 0.5) * 2,
       kind: Math.floor(r() * 4),
       scale: 0.85 + r() * 0.7,
       spin: r() * Math.PI * 2,

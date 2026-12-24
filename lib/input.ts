@@ -1,6 +1,7 @@
 // All player input: keyboard, mouse look (pointer lock), and touch.
 // Components poll this every frame instead of re-rendering on input events.
 
+import { toStage } from "./viewport";
 import { addLook, addZoom, cam, MOUSE_SENS, setZoom, TOUCH_SENS } from "./camera";
 
 export type Action = "pet" | "slap" | "dance";
@@ -242,8 +243,7 @@ export function attachLook(el: HTMLElement): () => void {
     }
     const prev = drags.get(e.pointerId);
     if (!prev) return;
-    const dx = e.clientX - prev.x;
-    const dy = e.clientY - prev.y;
+    const { x: dx, y: dy } = toStage(e.clientX - prev.x, e.clientY - prev.y);
     prev.x = e.clientX;
     prev.y = e.clientY;
 

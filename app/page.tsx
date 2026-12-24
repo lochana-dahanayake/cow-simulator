@@ -10,7 +10,7 @@ const Scene = dynamic(() => import("@/components/Scene"), { ssr: false });
 
 export default function Home() {
   return (
-    <div className="relative h-dvh w-dvw touch-none overflow-hidden bg-black">
+    <div className="game-stage relative h-dvh w-dvw touch-none overflow-hidden bg-black">
       <Scene />
       <HUD />
       <TouchControls />

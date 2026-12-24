@@ -49,6 +49,10 @@ export default function Scene() {
         // green when they get here, with only the far ridge gone to blue.
         scene.fog = new THREE.FogExp2(HAZE, 0.0052);
       }}
+      // Measure the box as laid out, not as it lands on screen: on an upright
+      // phone the page is turned a quarter, and the default measurement would
+      // come back with width and height swapped.
+      resize={{ offsetSize: true }}
       style={{ width: "100%", height: "100%", touchAction: "none" }}
     >
       <SkyDome />

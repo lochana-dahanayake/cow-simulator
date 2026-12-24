@@ -213,7 +213,7 @@ function isBare(x: number, z: number): boolean {
  * as an InstancedMesh, and the whole reason the ground stops looking like a
  * painted plane: from the cow's eye height you can see individual blades move.
  */
-function GrassField({ count = 34000 }: { count?: number }) {
+function GrassField({ count = 46000 }: { count?: number }) {
   // Rooted in the colour of the ground it stands on and lightening to the
   // tip. The roots used to be far darker than the field, so from any distance
   // the meadow read as a lawn with black thorns growing out of it.
@@ -364,7 +364,7 @@ function Flowers() {
     const warm: Placement[] = [];
     const cool: Placement[] = [];
     let guard = 0;
-    while (warm.length + cool.length < 420 && guard++ < 5000) {
+    while (warm.length + cool.length < 640 && guard++ < 5000) {
       const a = r() * Math.PI * 2;
       const d = 3 + Math.pow(r(), 0.7) * (FIELD_RADIUS - 4);
       const x = Math.cos(a) * d;
@@ -539,7 +539,7 @@ function Rocks() {
     const out: Placement[][] = [[], [], [], []];
     let guard = 0;
     let placed = 0;
-    while (placed < 26 && guard++ < 400) {
+    while (placed < 44 && guard++ < 700) {
       const a = r() * Math.PI * 2;
       const d = 9 + r() * (FIELD_RADIUS - 10);
       const x = Math.cos(a) * d;

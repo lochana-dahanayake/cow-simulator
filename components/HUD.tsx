@@ -8,7 +8,6 @@ import { useIsFullscreen, useIsPortrait } from "@/lib/viewport";
 import RotateHint from "./RotateHint";
 import TicketCard from "./TicketCard";
 import { MenuCluster } from "./MenuCluster";
-import { Finale, GoalList, GoalToast } from "./Progress";
 
 export default function HUD() {
   const started = useCowStore((s) => s.started);
@@ -54,7 +53,7 @@ export default function HUD() {
       <div className="absolute inset-x-0 top-3 flex justify-center px-4">
         {dialogue && (
           <div
-            className={`flex max-w-[85vw] items-center gap-2.5 rounded-2xl px-5 py-2.5 text-center font-medium shadow-lg ${
+            className={`flex max-w-[85%] items-center gap-2.5 rounded-2xl px-5 py-2.5 text-center font-medium shadow-lg ${
               touch ? "text-base landscape:text-lg" : "text-lg sm:text-xl"
             } ${
               speaker === "officer"
@@ -71,8 +70,6 @@ export default function HUD() {
       </div>
 
       <MenuCluster touch={touch} />
-      <GoalList touch={touch} />
-      <GoalToast />
 
       {/* The game holds the mouse by default; this only shows once you've taken
           it back with Esc, to say how to hand it over again. */}
@@ -163,8 +160,6 @@ export default function HUD() {
           <div><b>WASD</b> walk · <b>Shift</b> gallop · <b>mouse</b> look · <b>H</b> all controls</div>
         </div>
       )}
-
-      <Finale />
     </div>
   );
 }

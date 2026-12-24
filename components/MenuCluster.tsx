@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useCowStore } from "@/lib/store";
-import { enterImmersive, exitImmersive, useIsFullscreen } from "@/lib/viewport";
+import { canFullscreen, enterImmersive, exitImmersive, useIsFullscreen } from "@/lib/viewport";
 import { SLAPS_BEFORE_POLICE } from "@/lib/world";
 
 const DESKTOP_CONTROLS: [string, string][] = [
@@ -14,7 +14,6 @@ const DESKTOP_CONTROLS: [string, string][] = [
   ["Q", "Pet"],
   ["F", "Slap"],
   ["R", "Dance"],
-  ["Tab", "The to-do list"],
   ["M", "Sound on / off"],
   ["H", "This card"],
 ];
@@ -74,7 +73,7 @@ export function MenuCluster({ touch }: { touch: boolean }) {
         >
           ?
         </RoundButton>
-        {touch && (
+        {touch && canFullscreen() && (
           <RoundButton
             label={fullscreen ? "Leave fullscreen" : "Go fullscreen"}
             onClick={() => void (fullscreen ? exitImmersive() : enterImmersive())}

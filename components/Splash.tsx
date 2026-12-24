@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useCowStore } from "@/lib/store";
+import { ensureAudio } from "@/lib/audio";
 import { requestLock } from "@/lib/input";
 import { useIsTouch } from "@/lib/useIsTouch";
 import { enterImmersive, useIsPortrait } from "@/lib/viewport";
@@ -40,6 +41,8 @@ export default function Splash() {
     // inside the gesture; the fade is just decoration on top.
     if (touch) void enterImmersive();
     else requestLock();
+    // Same rule for sound: unlock it here, not in the timeout below.
+    ensureAudio();
     // Let the card get out of the way before the cow drops out of the dance,
     // so the two reads as one movement.
     setTimeout(start, OUT_MS - 140);
@@ -66,7 +69,9 @@ export default function Splash() {
 
   return (
     <div
-      onPointerDown={go}
+      // Click, not pointerdown: a finger going DOWN is not a user gesture as
+      // far as fullscreen is concerned, so asking then was always refused.
+      onClick={go}
       className={`absolute inset-0 z-20 flex touch-none select-none flex-col justify-between bg-gradient-to-b from-black/55 via-transparent to-black/70 ${
         leaving ? "splash-out" : ""
       }`}
@@ -105,8 +110,8 @@ export default function Splash() {
             the button itself squashes when pressed. */}
         <div className="splash-in" style={{ "--in-delay": "320ms" } as React.CSSProperties}>
           <div className="tap-breathe">
+            {/* no handler of its own: the click bubbles to the card */}
             <button
-              onClick={go}
               className="pointer-events-auto rounded-full bg-amber-300 px-12 py-5 text-2xl font-black text-neutral-900 shadow-[0_10px_40px_rgba(0,0,0,0.45)] transition-transform active:scale-95 landscape:px-10 landscape:py-3.5 landscape:text-xl"
             >
               {touch ? "Tap to play" : "Click to play"}

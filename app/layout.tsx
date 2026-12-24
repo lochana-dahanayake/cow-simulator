@@ -15,6 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "The Cow",
   description: "A cow. Poke it and find out.",
+  appleWebApp: { capable: true, title: "The Cow", statusBarStyle: "black-translucent" },
 };
 
 /**

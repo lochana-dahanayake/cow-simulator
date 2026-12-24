@@ -3,9 +3,7 @@ import {
   bonk,
   chew,
   creak,
-  ding,
   ensureAudio,
-  fanfare,
   isMuted,
   setMuted,
   grunt,
@@ -22,7 +20,7 @@ import {
 import { currentDance, startDance } from "./mocap";
 import { infoFor } from "./danceInfo";
 import { gags, KISS_CONTACT, LIP_MARK_DURATION, pick, pickLine, SLAP_IMPACT, type LinePool } from "./reactions";
-import { GOALS, loadGoals, saveGoals, type GoalId } from "./goals";
+import { loadGoals, saveGoals, type GoalId } from "./goals";
 import { noteInput } from "./input";
 import { kissImpulse, slapImpulse } from "./physics";
 import { addShake, cam } from "./camera";
@@ -272,10 +270,6 @@ export const useCowStore = create<CowStore>((set, get) => {
       ensureAudio();
       noteInput();
       set({ muted: isMuted(), started: true, stats: { ...get().stats, startedAt: performance.now() } });
-      // Show the list once, on the way in, so a first-time player knows there
-      // is one; then get out of the way.
-      later("peek", 1400, () => set({ listOpen: true }));
-      later("unpeek", 8200, () => set({ listOpen: false }));
     },
 
     say: (line, speaker = "cow") => set({ dialogue: line, speaker }),
@@ -480,18 +474,10 @@ export const useCowStore = create<CowStore>((set, get) => {
       const s = get();
       if (s.done[id]) return;
       const done = { ...s.done, [id]: Date.now() };
+      // Still remembered, but silently: there is no list on screen any more
+      // (players found it a chore), so a ding here would be a sound from nowhere.
       saveGoals(done);
-      ding();
-      set({ done, toast: { id, seq: (s.toast?.seq ?? 0) + 1 } });
-      later("toast", 3600, () => set({ toast: null }));
-      if (GOALS.every((g) => done[g.id])) {
-        later("finale", 2600, () => {
-          fanfare();
-          set({ finale: true, listOpen: false, stats: { ...get().stats, endedAt: performance.now() } });
-          // the cow knows what to do
-          if (!get().activeGag && !get().inCutscene) get().toggleDance();
-        });
-      }
+      set({ done });
     },
 
     toggleList: (open) => set({ listOpen: open ?? !get().listOpen }),

@@ -11,13 +11,35 @@
 //   * Android Chrome/Brave/Samsung: fullscreen works, and `orientation.lock`
 //     works ONCE FULLSCREEN. This is the good case.
 //   * iPad Safari: fullscreen works, the lock does not.
-//   * iPhone Safari: neither works in a tab. All we can do is ask the player to
-//     turn the phone, or have them install it to the home screen.
+//   * iPhone Safari: neither works in a tab. Installed to the home screen it
+//     runs without browser bars (see app/manifest.ts).
+//
+// So an upright phone does not wait for permission: the whole page is drawn
+// sideways in CSS (`.game-stage` in globals.css) from the first frame. If a
+// real landscape arrives, by lock or by hand, the query below stops matching
+// and the page goes back to being drawn straight.
+//
 // Every call below therefore fails soft: nothing here is load-bearing.
 
 import { useCallback, useSyncExternalStore } from "react";
 
 const PORTRAIT = "(orientation: portrait)";
+/** An upright phone. Must match the queries in app/globals.css. */
+const TURNED = "(orientation: portrait) and (pointer: coarse) and (max-width: 600px)";
+
+/** True while the page is being drawn sideways on an upright phone. */
+export function isStageTurned(): boolean {
+  return typeof window !== "undefined" && (window.matchMedia?.(TURNED).matches ?? false);
+}
+
+/**
+ * A screen-space vector as the game sees it. Pointer events always report in
+ * the phone's own upright axes, so with the stage turned a quarter clockwise,
+ * down the screen is the game's right and across it is the game's up.
+ */
+export function toStage(x: number, y: number): { x: number; y: number } {
+  return isStageTurned() ? { x: y, y: -x } : { x, y };
+}
 
 interface FullscreenCapableElement extends HTMLElement {
   webkitRequestFullscreen?: () => Promise<void> | void;
@@ -33,7 +55,10 @@ interface LockableOrientation {
   unlock?: () => void;
 }
 
-/** True while the page is upright (taller than it is wide). */
+/**
+ * True while the GAME is upright (taller than it is wide). Never true on a
+ * phone, where an upright screen gets the game drawn sideways instead.
+ */
 export function useIsPortrait(): boolean {
   const subscribe = useCallback((notify: () => void) => {
     const mq = window.matchMedia?.(PORTRAIT);
@@ -49,7 +74,7 @@ export function useIsPortrait(): boolean {
 
   return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia?.(PORTRAIT).matches ?? false,
+    () => (window.matchMedia?.(PORTRAIT).matches ?? false) && !isStageTurned(),
     () => false // server render: assume landscape, corrected on hydration
   );
 }
@@ -78,8 +103,9 @@ export function canFullscreen(): boolean {
 /**
  * Go fullscreen and, if the browser allows it, turn the view landscape.
  *
- * MUST be called from inside a real user gesture — a click or touch handler —
- * or the browser refuses both halves. Each half is tried independently, because
+ * MUST be called from inside a real user gesture, and for a finger that means
+ * `click` (or the finger lifting), NOT `pointerdown`: a touch going down does
+ * not count as activation, and the browser refuses both halves. Each half is tried independently, because
  * plenty of devices grant one and not the other, and half of this is still an
  * improvement over none of it.
  */

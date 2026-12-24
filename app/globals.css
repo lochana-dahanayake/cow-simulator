@@ -1,7 +1,12 @@
 @import "tailwindcss";
 
 /* A landscape phone: the one screen shape where vertical room runs out first. */
-@custom-variant short (@media (max-height: 520px));
+@custom-variant short (@media (max-height: 520px), @media (orientation: portrait) and (pointer: coarse) and (max-width: 600px));
+
+/* An upright phone gets the game drawn sideways (`.game-stage` below), so as
+   far as layout is concerned it IS landscape. */
+@custom-variant landscape (@media (orientation: landscape), @media (orientation: portrait) and (pointer: coarse) and (max-width: 600px));
+@custom-variant portrait (@media (orientation: portrait) and (min-width: 600.02px), @media (orientation: portrait) and (pointer: fine));
 
 :root {
   --background: #ffffff;
@@ -75,6 +80,28 @@ body {
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
+}
+
+/*
+ * An upright phone: turn the whole game a quarter clockwise, so it is sideways
+ * from the first frame whatever the browser allows. Turning the phone (or the
+ * landscape lock landing) stops this matching. The safe gaps turn with it: the
+ * game's top is the phone's right edge. Same query as TURNED in lib/viewport.ts.
+ */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  .game-stage {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100dvh;
+    height: 100dvw;
+    transform-origin: 0 0;
+    transform: translateX(100dvw) rotate(90deg);
+    --safe-t: env(safe-area-inset-right, 0px);
+    --safe-r: env(safe-area-inset-bottom, 0px);
+    --safe-b: env(safe-area-inset-left, 0px);
+    --safe-l: env(safe-area-inset-top, 0px);
+  }
 }
 
 .safe-area {

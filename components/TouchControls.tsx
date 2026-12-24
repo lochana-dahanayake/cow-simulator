@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { setStick } from "@/lib/input";
 import { useCowStore } from "@/lib/store";
 import { useIsTouch } from "@/lib/useIsTouch";
+import { toStage } from "@/lib/viewport";
 
 // Outer ring, in px. Big enough to hit without looking, but smaller than it
 // was: at 150 the stick, the buttons and the hint banner between them took up
@@ -44,8 +45,7 @@ export default function TouchControls() {
     const el = padRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    let dx = clientX - (r.left + r.width / 2);
-    let dy = clientY - (r.top + r.height / 2);
+    let { x: dx, y: dy } = toStage(clientX - (r.left + r.width / 2), clientY - (r.top + r.height / 2));
     const dist = Math.hypot(dx, dy);
     if (dist > RADIUS) {
       dx = (dx / dist) * RADIUS;
