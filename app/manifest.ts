@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "The Cow",
     short_name: "The Cow",
-    description: "A cow. Poke it and find out.",
+    description: "A 3D comedy game where you are the cow.",
     start_url: "/",
     display: "fullscreen",
     orientation: "landscape",

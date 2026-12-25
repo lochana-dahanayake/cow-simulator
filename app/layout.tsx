@@ -12,9 +12,17 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const title = "The Cow: a 3D comedy game where you are the cow";
+const description =
+  "Pet it, slap it, make it moonwalk, or get it a speeding ticket. A free 3D comedy game that runs in your browser, on desktop and phones. No sign-up.";
+
+// The preview image is app/opengraph-image.jpg, which Next.js adds by itself.
 export const metadata: Metadata = {
-  title: "The Cow",
-  description: "A cow. Poke it and find out.",
+  metadataBase: new URL("https://cow-app-xi.vercel.app"),
+  title,
+  description,
+  openGraph: { title, description, url: "/", siteName: "The Cow", type: "website" },
+  twitter: { card: "summary_large_image", title, description },
   appleWebApp: { capable: true, title: "The Cow", statusBarStyle: "black-translucent" },
 };
 
