@@ -46,12 +46,12 @@ A small 3D comedy game where you play as a cow. There is no score and no to-do l
 
 ## How it works
 
-**There are no 3D model, image or sound files behind the cow or its world.** Code builds them while the game loads. The one exception is the dance recordings.
+**There are no 3D model, image or sound files behind the cow or its world.** Code builds them while the game loads. The one exception is the dance moves.
 
 - **The body is one skin made from maths.** Simple shapes are blended into a single surface, then attached to a skeleton. See [`lib/sdf.ts`](lib/sdf.ts) and [`lib/cowBody.ts`](lib/cowBody.ts).
 - **The walk is solved, not animated.** Each leg bends so its hoof lands where the stride needs it, which stops the feet sliding. See [`lib/locomotion.ts`](lib/locomotion.ts).
 - **Slaps are physics.** A slap pushes a set of springs, and the head wobbles until they settle. See [`lib/physics.ts`](lib/physics.ts).
-- **The dances are human motion capture on a cow.** Arms become front legs, and legs become hind legs. See [`lib/mocap.ts`](lib/mocap.ts).
+- **The dances are human motion capture on a cow.** Arms become front legs, and legs become hind legs. A script works that out ahead of time and saves only what the cow does. See [`scripts/retarget.ts`](scripts/retarget.ts).
 - **The sound is synthesized live** with the Web Audio API. See [`lib/audio.ts`](lib/audio.ts) and [`lib/music.ts`](lib/music.ts).
 
 Built with Next.js, TypeScript, three.js, React Three Fiber and Zustand.
@@ -69,6 +69,16 @@ npm run dev
 
 Then open <http://localhost:3000>.
 
+### Adding a dance
+
+The nine dances are ready to play, so you only need this to add or change one.
+
+1. Download an animation from [Mixamo](https://www.mixamo.com) as FBX and put it in a folder called `mocap/`.
+2. Run `node scripts/bake-dances.mjs` (needs Node.js 22.15 or newer). It writes a small file to `public/dances/`.
+3. Give it music and lines in [`lib/danceInfo.ts`](lib/danceInfo.ts).
+
+Git ignores `mocap/`. Please keep it that way: Adobe lets you use Mixamo animations inside a game, but not share the files on their own.
+
 ## Found a bug, or have an idea for the cow?
 
 [Open an issue](https://github.com/lochana-dahanayake/cow-simulator/issues). Bad ideas are especially welcome.
@@ -77,4 +87,4 @@ If the cow made you laugh, a ⭐ helps other people find it.
 
 ## License
 
-The code is under the [MIT License](LICENSE). The dance recordings in `public/dances/` come from [Mixamo](https://www.mixamo.com), are **not** covered by that license, and remain under Adobe's terms.
+The code is under the [MIT License](LICENSE). The dance files in `public/dances/` are **not** covered by it. They were made from [Mixamo](https://www.mixamo.com) animations and are included only as part of this game, under [Adobe's terms](https://www.adobe.com/legal/terms.html). To use those dances in something else, get them from Mixamo yourself.

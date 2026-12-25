@@ -19,7 +19,8 @@ import {
 } from "@/lib/locomotion";
 import { angleDelta, approach, cowState, turnToward } from "@/lib/cowState";
 import { dancePose } from "@/lib/dance";
-import { currentDance, DANCE_PARTS, danceNames, hasDances, preloadAll, sampleDance, startDance } from "@/lib/mocap";
+import { DANCE_PARTS } from "@/lib/danceFile";
+import { currentDance, danceNames, hasDances, preloadAll, sampleDance, startDance } from "@/lib/mocap";
 import { infoFor, TITLE_DANCES } from "@/lib/danceInfo";
 import { musicStyle, startMusic, stopMusic } from "@/lib/music";
 
@@ -783,7 +784,7 @@ export default function Cow() {
    * if there was nothing to sample.
    */
   function applyDance(node: Nodes, k: number, dt: number): boolean {
-    const target = sampleDance(BASE);
+    const target = sampleDance();
     const pivot = pivotRef.current;
     if (!target || !pivot) return false;
     for (const name of DANCE_PARTS) {

@@ -51,3 +51,8 @@ HANDOFF.md
 
 # per-machine Claude Code settings
 .claude/settings.local.json
+
+# Mixamo recordings: licensed for use in the game, not for handing out as files.
+# scripts/bake-dances.mjs turns them into public/dances/*.bin, which are committed.
+/mocap/
+*.fbx
